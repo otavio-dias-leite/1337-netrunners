@@ -37,6 +37,25 @@ jobs:
           cp build-web/netrunners.js site/
           cp build-web/netrunners.wasm site/
           if [ -f build-web/netrunners.data ]; then cp build-web/netrunners.data site/; fi
+
+      - name: Build native Linux executable
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git libasound2-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev libglu1-mesa-dev libxcursor-dev libxinerama-dev
+          git clone --depth 1 --branch 5.0 https://github.com/raysan5/raylib.git /tmp/raylib-native
+          cmake -S /tmp/raylib-native -B /tmp/raylib-native-build -DPLATFORM=Desktop -DBUILD_EXAMPLES=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX=/tmp/raylib-native-install
+          cmake --build /tmp/raylib-native-build --parallel
+          cmake --install /tmp/raylib-native-build
+          cmake -S . -B build-linux -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/tmp/raylib-native-install
+          cmake --build build-linux --parallel
+          mkdir -p dist-linux
+          cp build-linux/netrunners dist-linux/netrunners-linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 1337-netrunners-linux-x86_64
+          path: dist-linux/netrunners-linux-x86_64
+          if-no-files-found: error
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
