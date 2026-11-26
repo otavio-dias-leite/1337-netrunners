@@ -34,6 +34,7 @@ jobs:
           cmake --build build-web --parallel
           mkdir -p site
           cp build-web/netrunners.html site/index.html
+          cp build-web/netrunners.js site/
           cp build-web/netrunners.wasm site/
           if [ -f build-web/netrunners.data ]; then cp build-web/netrunners.data site/; fi
       - uses: actions/upload-pages-artifact@v3
