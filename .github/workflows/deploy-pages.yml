@@ -1,0 +1,47 @@
+name: Build and deploy 1337 Netrunners
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+          actions-cache-folder: emsdk-cache
+      - name: Build raylib for WebAssembly
+        run: |
+          git clone --depth 1 --branch 5.0 https://github.com/raysan5/raylib.git /tmp/raylib
+          emcmake cmake -S /tmp/raylib -B /tmp/raylib-build -DPLATFORM=Web -DBUILD_EXAMPLES=OFF -DCMAKE_INSTALL_PREFIX=/tmp/raylib-install
+          cmake --build /tmp/raylib-build --parallel
+          cmake --install /tmp/raylib-build
+      - name: Build game
+        run: |
+          emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/tmp/raylib-install
+          cmake --build build-web --parallel
+          mkdir -p site
+          cp build-web/netrunners.html site/index.html
+          cp build-web/netrunners.wasm site/
+          if [ -f build-web/netrunners.data ]; then cp build-web/netrunners.data site/; fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
