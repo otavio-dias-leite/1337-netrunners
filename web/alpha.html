@@ -46,7 +46,7 @@ const map=[
 "1000000000000001",
 "1111111111111111"];
 let p={x:2.5,y:2.5,a:0},keys={},running=false,terminal=false,trace=0,hp=100,core=false,enemy={x:10.5,y:7.5,alive:true},last=0,flash=0;
-const W=()=>c.width,H=()=>c.height,wall=(x,y)=>{let a=map[Math.floor(y)]?.[Math.floor(x)]||'1';return a!=='0'};
+const W=()=>c.width,H=()=>c.height,wall=(x,y)=>{let a=map[Math.floor(y)]?.[Math.floor(x)]||'1';return a==='1'};
 function resize(){c.width=Math.max(640,innerWidth);c.height=Math.max(400,innerHeight)}addEventListener('resize',resize);resize();
 function msg(s){$('notice').textContent=s;$('notice').style.opacity=1;setTimeout(()=>$('notice').style.opacity=0,1800)}
 function ray(a){let d=0,step=.025;while(d<18){d+=step;let x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d;if(wall(x,y))return {d,x,y};}return {d:18,x:0,y:0}}
