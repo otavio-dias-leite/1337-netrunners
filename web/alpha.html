@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1337 NETRUNNERS // ALPHA 0.1</title>
+<style>
+:root{color-scheme:dark;--cyan:#54e7ff;--red:#ff3155;--bg:#05070c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#d9f5ff;font:14px ui-monospace,Consolas,monospace;overflow:hidden}
+#game{display:block;width:100vw;height:100vh;image-rendering:pixelated}
+.hud{position:fixed;inset:16px;pointer-events:none;text-shadow:0 0 10px #00cfff}
+.top{display:flex;justify-content:space-between;letter-spacing:2px;color:var(--cyan);font-weight:bold}
+.bottom{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:end;gap:12px}
+.panel{background:#050b12dd;border:1px solid #287d91;padding:10px 14px;box-shadow:0 0 18px #00cfff22}
+#prompt{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);color:white;background:#07131de8;padding:10px 18px;border:1px solid var(--cyan);display:none}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;color:var(--cyan)}
+#terminal{position:fixed;inset:8% 12%;background:#02070df2;border:1px solid var(--cyan);box-shadow:0 0 40px #00d9ff33;padding:24px;display:none;overflow:auto}
+#terminal h2{color:var(--cyan);letter-spacing:3px}#terminal pre{white-space:pre-wrap;line-height:1.8;color:#a6c6d0}
+#terminal button{background:#0a1b27;color:var(--cyan);border:1px solid #287d91;padding:10px 16px;font:inherit;cursor:pointer}
+#notice{position:fixed;left:50%;top:18%;transform:translateX(-50%);color:#fff;background:#090f19dd;padding:10px 18px;border-left:3px solid var(--red);opacity:0;transition:opacity .2s;pointer-events:none}
+#start{position:fixed;inset:0;background:radial-gradient(ellipse,#102434 0%,#05070c 70%);display:grid;place-items:center;text-align:center}
+#start section{max-width:650px;padding:30px}#start h1{font-size:clamp(30px,6vw,66px);letter-spacing:8px;color:var(--cyan);text-shadow:0 0 24px #00cfff66;margin:0}
+#start p{color:#9bb9c7;line-height:1.8}#start button{margin-top:18px;padding:14px 30px;background:#07131d;border:1px solid var(--cyan);color:var(--cyan);font:inherit;letter-spacing:3px;cursor:pointer}
+kbd{border:1px solid #41606e;padding:2px 5px;color:#fff}
+@media(max-width:600px){.hud{inset:8px}.panel{padding:7px;font-size:11px}#terminal{inset:3%;padding:14px}}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud"><div class="top"><span>1337 // NETRUNNERS</span><span>ALPHA 0.1 // NIGHT CITY</span></div><div id="cross">+</div><div class="bottom"><div class="panel">HP <b id="hp">100</b> &nbsp; TRACE <b id="trace">0%</b></div><div class="panel">CREDITS <b>250</b><br>ICE: <b id="ice">HOSTILE</b></div><div class="panel">WASD MOVE · MOUSE LOOK · CLICK FIRE<br>E HACK · SHIFT RUN · ESC MENU</div></div></div>
+<div id="prompt">[ E ] ACCESS TERMINAL</div><div id="notice"></div>
+<div id="terminal"><h2>▌ NIGHTLINUX // ROOT ACCESS</h2><pre id="termtext"></pre><button id="hack">[ EXECUTE OVERRIDE ]</button> <button id="close">[ CLOSE ]</button></div>
+<div id="start"><section><h1>1337<br>NETRUNNERS</h1><p>THE CITY IS A MACHINE. YOU ARE THE GHOST IN ITS WIRES.<br><br>INFILTRATE THE ABANDONED RELAY. LOCATE THE DATA CORE.<br>DISABLE THE ICE. GET OUT BEFORE THE TRACE REACHES 100%.</p><p>DESKTOP: WASD + MOUSE · E TO INTERACT · CLICK TO FIRE</p><button id="begin">INITIALIZE RUN</button></section></div>
+<script>
+(()=>{
+const c=document.querySelector('#game'),ctx=c.getContext('2d'),$=id=>document.getElementById(id);
+const map=[
+"1111111111111111",
+"1000000000000001",
+"1020000010000001",
+"1000000010003001",
+"1000110000000001",
+"1000100000110001",
+"1000000000100001",
+"1003000000000001",
+"1000000110000001",
+"1000000100000001",
+"1000000000000001",
+"1111111111111111"];
+let p={x:2.5,y:2.5,a:0},keys={},running=false,terminal=false,trace=0,hp=100,core=false,enemy={x:10.5,y:7.5,alive:true},last=0,flash=0;
+const W=()=>c.width,H=()=>c.height,wall=(x,y)=>{let a=map[Math.floor(y)]?.[Math.floor(x)]||'1';return a!=='0'};
+function resize(){c.width=Math.max(640,innerWidth);c.height=Math.max(400,innerHeight)}addEventListener('resize',resize);resize();
+function msg(s){$('notice').textContent=s;$('notice').style.opacity=1;setTimeout(()=>$('notice').style.opacity=0,1800)}
+function ray(a){let d=0,step=.025;while(d<18){d+=step;let x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d;if(wall(x,y))return {d,x,y};}return {d:18,x:0,y:0}}
+function draw(){
+const w=W(),h=H(),cols=Math.ceil(w/3),fov=Math.PI/3;
+let sky=ctx.createLinearGradient(0,0,0,h/2);sky.addColorStop(0,'#03060c');sky.addColorStop(1,'#122b3a');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h/2);
+let floor=ctx.createLinearGradient(0,h/2,0,h);floor.addColorStop(0,'#101820');floor.addColorStop(1,'#030508');ctx.fillStyle=floor;ctx.fillRect(0,h/2,w,h/2);
+for(let i=0;i<cols;i++){let a=p.a-fov/2+i/cols*fov,r=ray(a),dist=r.d*Math.cos(a-p.a),height=Math.min(h,h/(dist||.01)*.72),shade=Math.max(20,180-dist*17),edge=(Math.abs(r.x-Math.round(r.x))<.035||Math.abs(r.y-Math.round(r.y))<.035);ctx.fillStyle='rgb('+Math.floor(shade*.35)+','+Math.floor(shade*.75)+','+Math.floor(shade*.9)+')';ctx.fillRect(i*3,(h-height)/2,3,height);if(edge){ctx.fillStyle='#8ceaff';ctx.globalAlpha=.12;ctx.fillRect(i*3,(h-height)/2,1,height);ctx.globalAlpha=1}
+}
+if(enemy.alive){let dx=enemy.x-p.x,dy=enemy.y-p.y,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)-p.a;while(ang>Math.PI)ang-=2*Math.PI;while(ang< -Math.PI)ang+=2*Math.PI;if(Math.abs(ang)<fov/2&&dist<12){let sx=w/2+ang/fov*w,sz=Math.min(h,h/dist*.45);ctx.fillStyle='#a51d3c';ctx.fillRect(sx-sz*.18,h/2-sz*.35,sz*.36,sz*.7);ctx.fillStyle='#ff4268';ctx.fillRect(sx-sz*.12,h/2-sz*.27,sz*.24,sz*.08);ctx.fillStyle='#ffb6c4';ctx.fillRect(sx-2,h/2-sz*.23,4,4)}}
+if(flash>0){ctx.fillStyle='#aaffff';ctx.globalAlpha=flash;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;flash-=.08}
+ctx.strokeStyle='#4beaff';ctx.globalAlpha=.2;for(let i=0;i<10;i++){ctx.beginPath();ctx.moveTo(w/2+i*18,h/2);ctx.lineTo(w/2+i*18,h/2+20);ctx.stroke()}ctx.globalAlpha=1;
+}
+function update(dt){if(!running||terminal)return;let speed=(keys.Shift?3.5:2.2)*dt,turn=1.8*dt;if(keys.ArrowLeft)p.a-=turn;if(keys.ArrowRight)p.a+=turn;let mx=0,my=0;if(keys.w||keys.W||keys.ArrowUp){mx+=Math.cos(p.a)*speed;my+=Math.sin(p.a)*speed}if(keys.s||keys.S||keys.ArrowDown){mx-=Math.cos(p.a)*speed;my-=Math.sin(p.a)*speed}if(keys.a||keys.A){mx+=Math.cos(p.a-Math.PI/2)*speed;my+=Math.sin(p.a-Math.PI/2)*speed}if(keys.d||keys.D){mx+=Math.cos(p.a+Math.PI/2)*speed;my+=Math.sin(p.a+Math.PI/2)*speed}if(!wall(p.x+mx,p.y))p.x+=mx;if(!wall(p.x,p.y+my))p.y+=my;
+if(enemy.alive&&Math.hypot(enemy.x-p.x,enemy.y-p.y)<5){trace=Math.min(100,trace+dt*3);if(trace>30&&Math.random()<dt*.25)hp=Math.max(0,hp-1);$('trace').textContent=Math.floor(trace)+'%';$('hp').textContent=hp}
+let near=Math.hypot(p.x-7.5,p.y-2.5)<1.25||Math.hypot(p.x-13.5,p.y-9.5)<1.25;$('prompt').style.display=near?'block':'none';
+if(hp<=0||trace>=100){running=false;msg('RUN TERMINATED // CONNECTION LOST')}
+}
+function loop(t){let dt=Math.min(.05,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+function fire(){if(!running||terminal)return;flash=.35;if(enemy.alive){let a=Math.atan2(enemy.y-p.y,enemy.x-p.x)-p.a;while(a>Math.PI)a-=2*Math.PI;while(a< -Math.PI)a+=2*Math.PI;if(Math.abs(a)<.12&&Math.hypot(enemy.x-p.x,enemy.y-p.y)<9){enemy.alive=false;msg('ICE NODE NEUTRALIZED')}}}
+function interact(){if(!running)return;let d1=Math.hypot(p.x-7.5,p.y-2.5),d2=Math.hypot(p.x-13.5,p.y-9.5);if(d1<1.4){terminal=true;$('terminal').style.display='block';$('termtext').textContent='> CONNECTING TO RELAY 07...\n> TLS HANDSHAKE: BYPASSED\n> ICE FIREWALL: '+(enemy.alive?'ACTIVE':'DISABLED')+'\n> DATA CORE: '+(core?'EXTRACTED':'LOCKED')+'\n> TRACE COUNTERMEASURE: READY\n\nA vulnerable relay terminal is exposed. Override it to reveal the data core.'}else if(d2<1.4){if(core){msg('DATA CORE SECURED // RUN COMPLETE');running=false}else msg('DATA CORE ENCRYPTED // HACK THE RELAY FIRST')}else msg('NO INTERACTIVE NODE IN RANGE')}
+$('hack').onclick=()=>{core=true;trace=Math.max(0,trace-20);$('termtext').textContent+='\n\n> OVERRIDE ACCEPTED\n> DATA CORE LOCATION UNLOCKED: SECTOR 13\n> TRACE REDUCED // MOVE TO THE EXTRACTION NODE';$('hack').disabled=true;msg('RELAY COMPROMISED // CORE LOCATED')};
+$('close').onclick=()=>{terminal=false;$('terminal').style.display='none'};
+$('begin').onclick=()=>{$('start').style.display='none';running=true;c.requestPointerLock?.();msg('MISSION: INFILTRATE RELAY 07')};
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.toLowerCase()==='e'&&!e.repeat)interact();if(e.key==='Escape'&&terminal){terminal=false;$('terminal').style.display='none'}});
+addEventListener('keyup',e=>keys[e.key]=false);
+c.addEventListener('click',()=>{if(running&&!terminal){if(document.pointerLockElement!==c)c.requestPointerLock?.();fire()}});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===c&&running&&!terminal)p.a+=e.movementX*.0022});
+})();
+</script></body></html>
